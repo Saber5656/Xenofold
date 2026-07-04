@@ -1,0 +1,1111 @@
+<title>高次元可視化ラボ — 4D→13D</title>
+<style>
+  :root{
+    --paper:#f2f3f8; --panel:#ffffff; --ink:#171a26; --ink2:#4c5163; --ink3:#878ca1;
+    --line:#e2e4ee; --grid:#eceef5; --accent:#5b4bc4; --accent-soft:rgba(91,75,196,.10);
+    --chart-de:#d3d7e6; --chip:#f5f6fb; --focus:#5b4bc4;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --paper:#0b0d15; --panel:#131627; --ink:#e9eaf4; --ink2:#aeb3c9; --ink3:#7c8198;
+      --line:#262b40; --grid:#1d2235; --accent:#8a7be8; --accent-soft:rgba(138,123,232,.14);
+      --chart-de:#363c58; --chip:#191d31; --focus:#8a7be8;
+    }
+  }
+  :root[data-theme="light"]{
+    --paper:#f2f3f8; --panel:#ffffff; --ink:#171a26; --ink2:#4c5163; --ink3:#878ca1;
+    --line:#e2e4ee; --grid:#eceef5; --accent:#5b4bc4; --accent-soft:rgba(91,75,196,.10);
+    --chart-de:#d3d7e6; --chip:#f5f6fb; --focus:#5b4bc4;
+  }
+  :root[data-theme="dark"]{
+    --paper:#0b0d15; --panel:#131627; --ink:#e9eaf4; --ink2:#aeb3c9; --ink3:#7c8198;
+    --line:#262b40; --grid:#1d2235; --accent:#8a7be8; --accent-soft:rgba(138,123,232,.14);
+    --chart-de:#363c58; --chip:#191d31; --focus:#8a7be8;
+  }
+
+  html,body{background:var(--paper);}
+  body{
+    font-family:"Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic UI","Noto Sans JP",system-ui,-apple-system,sans-serif;
+    color:var(--ink); line-height:1.85; font-size:15px;
+    -webkit-font-smoothing:antialiased;
+  }
+  .mono{font-family:"SF Mono","Cascadia Code",Menlo,Consolas,"Courier New",monospace;}
+  .wrap{max-width:1080px; margin:0 auto; padding:28px 22px 64px;}
+  a{color:var(--accent);}
+  button{font:inherit; color:inherit; cursor:pointer;}
+  :focus-visible{outline:2px solid var(--focus); outline-offset:2px; border-radius:4px;}
+  sup{font-size:.68em;}
+
+  /* ---------- header ---------- */
+  header.hd{margin:14px 0 22px;}
+  .eyebrow{
+    font-family:"SF Mono",Menlo,Consolas,monospace; font-size:11px; letter-spacing:.16em;
+    color:var(--ink3); text-transform:uppercase; margin-bottom:10px;
+  }
+  .eyebrow b{color:var(--accent); font-weight:600;}
+  h1{font-size:27px; font-weight:700; letter-spacing:.01em; margin:0 0 10px; text-wrap:balance;}
+  .lede{color:var(--ink2); max-width:44em; margin:0;}
+
+  /* ---------- viewport ---------- */
+  .stage{
+    position:relative; width:100%; height:clamp(360px, 58vh, 560px);
+    background:#070a14; border:1px solid var(--line); border-radius:12px;
+    overflow:hidden; box-shadow:0 18px 50px -28px rgba(8,10,26,.55);
+  }
+  .stage canvas{display:block; width:100%; height:100%; touch-action:none; cursor:grab;}
+  .stage canvas:active{cursor:grabbing;}
+  .dial{
+    position:absolute; top:14px; left:20px; pointer-events:none; color:#e6e9f8;
+    display:flex; align-items:baseline; gap:10px; text-shadow:0 2px 18px rgba(4,6,16,.8);
+  }
+  .dial-n{font-size:clamp(54px,8.5vw,88px); font-weight:200; line-height:1; letter-spacing:-.02em;}
+  .dial-unit{font-size:15px; color:#aab1cf;}
+  .dial-sub{
+    position:absolute; top:calc(14px + clamp(54px,8.5vw,88px) + 12px); left:22px; pointer-events:none;
+    font-family:"SF Mono",Menlo,monospace; font-size:11.5px; letter-spacing:.06em; color:#8d94b8;
+  }
+  .hint{
+    position:absolute; right:16px; bottom:12px; pointer-events:none;
+    font-size:12px; color:#7d84a8; transition:opacity .7s ease;
+  }
+  .hint.off{opacity:0;}
+  @media (prefers-reduced-motion: reduce){ .hint{transition:none;} }
+
+  /* ---------- controls ---------- */
+  .controls{
+    display:flex; flex-wrap:wrap; align-items:center; gap:10px 14px; margin:14px 0 6px;
+  }
+  .ctl-group{display:flex; align-items:center; gap:6px;}
+  .btn{
+    background:var(--panel); border:1px solid var(--line); border-radius:8px;
+    padding:6px 12px; font-size:13px; color:var(--ink2);
+  }
+  .btn:hover{border-color:var(--ink3);}
+  .btn[aria-pressed="true"]{background:var(--accent); border-color:var(--accent); color:#fff;}
+  .btn.icon{padding:6px 10px; font-family:"SF Mono",Menlo,monospace;}
+  .nread{font-family:"SF Mono",Menlo,monospace; font-size:12.5px; color:var(--ink2); min-width:56px; text-align:center;}
+  .speed{display:flex; align-items:center; gap:8px; font-size:12.5px; color:var(--ink3);}
+  .speed input{accent-color:var(--accent); width:110px;}
+
+  .legend{
+    display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin:10px 0 0;
+  }
+  .legend .cap{font-size:12.5px; color:var(--ink3); margin-right:4px;}
+  .chip{
+    display:inline-flex; align-items:center; gap:6px;
+    background:var(--chip); border:1px solid var(--line); border-radius:999px;
+    padding:3px 10px 3px 7px; font-size:12px; color:var(--ink2);
+  }
+  .chip i{width:9px; height:9px; border-radius:50%; display:inline-block;}
+  .chip[aria-pressed="true"]{border-color:var(--accent); color:var(--ink); background:var(--accent-soft);}
+  .legend-note{font-size:11.5px; color:var(--ink3); margin:6px 0 0;}
+
+  .mode-caption{font-size:12.5px; color:var(--ink3); margin:6px 2px 0; min-height:1.5em;}
+  .stage-slider{display:flex; align-items:center; gap:8px; font-size:12.5px; color:var(--ink3);}
+  .stage-slider input{accent-color:var(--accent); width:150px;}
+  .banner{
+    position:absolute; left:20px; bottom:12px; pointer-events:none;
+    font-family:"SF Mono",Menlo,monospace; font-size:11.5px; letter-spacing:.03em;
+    color:#aeb6dc; text-shadow:0 1px 12px rgba(4,6,16,.9);
+  }
+  .mini-legend{display:flex; gap:16px; font-size:11.5px; color:var(--ink2); margin:0 0 4px;}
+  .mini-legend i{display:inline-block; width:12px; height:3px; border-radius:2px; margin-right:6px; vertical-align:middle;}
+  [hidden]{display:none !important;}
+
+  /* ---------- sections ---------- */
+  section{margin-top:54px;}
+  h2{font-size:17.5px; font-weight:700; margin:0 0 6px;}
+  .sec-cap{color:var(--ink3); font-size:13px; margin:0 0 16px; max-width:46em;}
+
+  /* ladder */
+  .ladder{
+    display:flex; gap:10px; overflow-x:auto; padding:6px 2px 12px;
+    scrollbar-width:thin;
+  }
+  .thumb{
+    flex:0 0 auto; background:var(--panel); border:1px solid var(--line); border-radius:10px;
+    padding:8px 8px 6px; display:flex; flex-direction:column; align-items:center; gap:2px;
+  }
+  .thumb canvas{width:84px; height:84px; display:block; border-radius:6px; background:#070a14;}
+  .thumb .tl{font-size:12px; color:var(--ink2);}
+  .thumb .tl b{font-weight:600;}
+  .thumb[aria-pressed="true"]{border-color:var(--accent); box-shadow:0 0 0 1px var(--accent);}
+  .thumb[aria-pressed="true"] .tl{color:var(--accent);}
+
+  /* facts band */
+  .band{display:grid; grid-template-columns:1.08fr .92fr; gap:34px;}
+  @media (max-width:900px){ .band{grid-template-columns:1fr;} }
+
+  .tiles{display:grid; grid-template-columns:repeat(3,1fr); gap:10px;}
+  @media (max-width:560px){ .tiles{grid-template-columns:repeat(2,1fr);} }
+  .tile{
+    background:var(--panel); border:1px solid var(--line); border-radius:10px;
+    padding:12px 14px 10px;
+  }
+  .t-label{font-size:12px; color:var(--ink3);}
+  .t-value{font-size:24px; font-weight:600; letter-spacing:.01em; margin:2px 0 1px;}
+  .t-sub{font-size:11.5px; color:var(--ink3); line-height:1.5;}
+
+  .chart-card{
+    background:var(--panel); border:1px solid var(--line); border-radius:10px;
+    padding:14px 16px 10px; margin-top:12px; position:relative;
+  }
+  .chart-card h3{font-size:13.5px; font-weight:600; margin:0 0 2px;}
+  .chart-card .ch-sub{font-size:11.5px; color:var(--ink3); margin:0 0 8px;}
+  .chart-card svg{width:100%; height:auto; display:block;}
+  .chart-card svg text{font-family:"SF Mono",Menlo,monospace;}
+  .chart-note{font-size:12.5px; color:var(--ink2); margin:10px 0 2px; line-height:1.7;}
+  .tip{
+    position:absolute; pointer-events:none; z-index:3; display:none;
+    background:var(--ink); color:var(--paper); font-size:11.5px; line-height:1.4;
+    padding:4px 8px; border-radius:6px; white-space:nowrap; transform:translate(-50%,-130%);
+    font-family:"SF Mono",Menlo,monospace;
+  }
+
+  .note-card{
+    background:var(--panel); border:1px solid var(--line); border-left:3px solid var(--accent);
+    border-radius:10px; padding:16px 18px;
+  }
+  .note-card p{margin:0; color:var(--ink2);}
+  .note-card .nc-dim{font-family:"SF Mono",Menlo,monospace; font-size:11px; letter-spacing:.12em; color:var(--accent); margin-bottom:6px;}
+
+  details.box{
+    background:var(--panel); border:1px solid var(--line); border-radius:10px;
+    padding:12px 18px; margin-top:14px;
+  }
+  details.box summary{cursor:pointer; font-weight:600; font-size:13.5px; color:var(--ink2);}
+  details.box[open] summary{margin-bottom:8px;}
+  details.box ol{margin:0; padding-left:1.3em; color:var(--ink2); font-size:13.5px;}
+  details.box li{margin:7px 0;}
+  details.box li b{color:var(--ink);}
+
+  .tbl-wrap{overflow-x:auto;}
+  table.data{border-collapse:collapse; font-size:12.5px; min-width:520px;}
+  table.data th, table.data td{
+    padding:5px 12px; text-align:right; border-bottom:1px solid var(--grid);
+    font-variant-numeric:tabular-nums; font-family:"SF Mono",Menlo,monospace; font-size:12px;
+  }
+  table.data th{color:var(--ink3); font-weight:500; font-family:inherit;}
+  table.data tr.cur td{color:var(--accent); font-weight:600;}
+  table.data td:first-child, table.data th:first-child{text-align:left;}
+
+  footer.ft{
+    margin-top:60px; padding-top:16px; border-top:1px solid var(--line);
+    font-size:12px; color:var(--ink3); line-height:1.8;
+  }
+</style>
+
+<div class="wrap">
+  <header class="hd">
+    <div class="eyebrow">HYPERCUBE OBSERVATORY <b>/ R<sup>4</sup> – R<sup>13</sup></b></div>
+    <h1>高次元可視化ラボ</h1>
+    <p class="lede">4次元から13次元までの超立方体を、影(射影)・色・回転で人間の目に翻訳する観測装置。次元を上げるたびに頂点は倍増し、球は痩せ、立方体は「ほぼ全部が隅」になっていく — その様子を目で確かめられます。</p>
+  </header>
+
+  <div class="stage" id="stage">
+    <canvas id="cv" role="img" aria-label="n次元超立方体を3次元に射影した影のライブ描画。ドラッグで回転できます。"></canvas>
+    <div class="dial"><span class="dial-n" id="dialN">4</span><span class="dial-unit">次元</span></div>
+    <div class="dial-sub" id="dialSub">VERTICES 16 · EDGES 32</div>
+    <div class="hint" id="hint">ドラッグで回転 · ← → で次元を移動</div>
+    <div class="banner" id="buildBanner" hidden></div>
+  </div>
+
+  <div class="controls">
+    <div class="ctl-group" role="group" aria-label="次元の変更">
+      <button class="btn icon" id="dimDown" aria-label="次元を下げる">−</button>
+      <span class="nread" id="nRead">n = 4</span>
+      <button class="btn icon" id="dimUp" aria-label="次元を上げる">+</button>
+    </div>
+    <div class="ctl-group" role="group" aria-label="表示モード">
+      <button class="btn" id="modePersp" aria-pressed="true" title="第n軸から第4軸までを透視投影で畳み込み、3次元の影として描く">透視投影</button>
+      <button class="btn" id="modePetrie" aria-pressed="false" title="全部の軸を対等に扱う対称投影(ゾノトープ)。正2n角形の対称性が現れる">万華鏡</button>
+      <button class="btn" id="modeTower" aria-pressed="false" title="対角線を縦に立てた正射影。頂点が n+1 枚の層に並ぶ — 階数を数えれば次元が見える">対角の塔</button>
+      <button class="btn" id="modeBuild" aria-pressed="false" title="点から1軸ずつ押し出して組み立てる。軸を足すたび頂点が2倍になる">組み立て</button>
+    </div>
+    <button class="btn" id="playBtn" aria-pressed="true">停止</button>
+    <label class="speed">速度<input type="range" id="speedRange" min="0" max="200" value="70" aria-label="回転速度"></label>
+    <label class="stage-slider" id="stageWrap" hidden>段階<input type="range" id="stageRange" min="0" max="400" value="300" step="1" aria-label="組み立ての段階"></label>
+    <button class="btn" id="resetBtn">視点リセット</button>
+  </div>
+  <p class="mode-caption" id="modeCaption"></p>
+
+  <div class="legend" id="legend" role="group" aria-label="辺の色と軸の対応"></div>
+  <p class="legend-note">辺の色はその辺が向いている<b>軸</b>を表します(灰色 = 見慣れた x·y·z、色付き = 第4軸以降)。色の判別が難しい場合も、凡例をクリックすれば1つの軸だけを単独で強調表示できます。</p>
+
+  <section>
+    <div class="eyebrow">DIMENSION LADDER</div>
+    <h2>次元のはしご</h2>
+    <p class="sec-cap">4次元から13次元までの超立方体を、同じ対称投影で並べた一覧。クリックでその次元に移動します。n次元の影は正2n角形の対称性を持ちます。</p>
+    <div class="ladder" id="ladder"></div>
+  </section>
+
+  <section>
+    <div class="band">
+      <div>
+        <div class="eyebrow">BY THE NUMBERS</div>
+        <h2>数字で見る <span id="hN1" class="mono">4</span> 次元</h2>
+        <p class="sec-cap">次元がひとつ増えるだけで、組み合わせの世界は爆発的に変わります。</p>
+        <div class="tiles" id="tiles"></div>
+
+        <div class="chart-card" id="chartCard">
+          <h3>半径1の球の体積 V<sub>n</sub></h3>
+          <p class="ch-sub">次元 n = 1〜13 · 現在の次元を強調表示</p>
+          <div id="chart"></div>
+          <div class="tip" id="chartTip"></div>
+          <p class="chart-note" id="chartNote"></p>
+        </div>
+
+        <div class="chart-card" id="distCard">
+          <h3>距離の集中 — 高次元では「どこも同じくらい遠い」</h3>
+          <p class="ch-sub">一辺1の箱の中の無作為な2点間距離(平均=1に正規化) · 4,000ペアを実測</p>
+          <div class="mini-legend">
+            <span><i style="background:var(--ink3)"></i>3次元(基準)</span>
+            <span><i style="background:var(--accent)"></i><span id="distDimLbl">4次元</span></span>
+          </div>
+          <div id="distChart"></div>
+          <div class="tip" id="distTip"></div>
+          <p class="chart-note" id="distNote"></p>
+          <button class="btn" id="resampleBtn" style="margin:2px 0 6px">🎲 再サンプル</button>
+        </div>
+      </div>
+
+      <div>
+        <div class="eyebrow">FIELD NOTES</div>
+        <h2>この次元のはなし</h2>
+        <p class="sec-cap">各次元でしか起きない、幾何学の事件簿。</p>
+        <div class="note-card">
+          <div class="nc-dim" id="noteDim">DIM 04</div>
+          <p id="blurb"></p>
+        </div>
+
+        <details class="box">
+          <summary>見方のコツ — この影はなにを映しているのか</summary>
+          <ol>
+            <li><b>これは n 次元超立方体の「影」です。</b>第4軸以降を1つずつ透視投影で畳み込み、3次元の影にしてから画面に映しています。内側に見える小さな像は「第4軸より奥」にある部分で、回転すると内と外が入れ替わります。</li>
+            <li><b>辺の色は軸の向き。</b>灰色が x·y·z、色付きが第4軸〜第13軸。凡例クリックで1軸だけを追跡できます。</li>
+            <li><b>ドラッグ</b>で3次元の影ごと回転。再生中は高次元の回転面(例: 第1軸×第13軸)がゆっくり回り続けます。3次元の回転は「軸のまわり」ですが、n次元の回転は「平面の中」で起き、その平面は C(n,2) 通りあります。</li>
+            <li><b>万華鏡モード</b>はすべての軸を対等に扱う対称投影(ゾノトープ)。n を上げると正2n角形の対称性が増えていきます。</li>
+            <li><b>対角の塔</b>は立方体を対角線で立てた正射影。頂点は「+側の座標をいくつ持つか」で <b>n+1 枚の層</b>に分かれ、各層の頂点数はパスカルの三角形の行になります。9次元=10層、13次元=14層 — <b>階数を数えれば次元が見えます</b>。真ん中の層ほど分厚くなるのが高次元の「集中」です。</li>
+            <li><b>組み立て</b>は 0次元の点から出発し、新しい軸の方向へ1マスずつ押し出して次の次元を作る早回し。押し出すたびに頂点はちょうど2倍 — 「次元がひとつ増える」とは何をすることなのかが見えます。</li>
+            <li><b>なぜ直接見えないのか。</b>網膜は2次元、空間直感は3次元まで。だから高次元は影・断面・色分けという「写像」を通してだけ見えます — このページはその写像装置です。</li>
+          </ol>
+        </details>
+
+        <details class="box">
+          <summary>数表 — 全次元のデータ(1〜13次元)</summary>
+          <div class="tbl-wrap" id="dataTable"></div>
+        </details>
+      </div>
+    </div>
+  </section>
+
+  <footer class="ft">
+    描画・数値はすべてこのページ内で計算しています(外部リソースなし)。射影: カスケード透視投影(第n軸 → … → 第4軸 → 3D → 2D)/ ゾノトープ対称投影。単位球体積は漸化式 V<sub>n</sub> = V<sub>n−2</sub>·2π/n による厳密値。
+  </footer>
+</div>
+
+<script>
+'use strict';
+/* ================================================================
+   高次元可視化ラボ — n=4..13 hypercube projection engine
+   ================================================================ */
+
+// === CORE MATH (tested) ===
+function buildEdges(n){
+  const V = 1 << n, E = n * (1 << (n - 1));
+  const a = new Int32Array(E), b = new Int32Array(E), axis = new Uint8Array(E);
+  let m = 0;
+  for(let v = 0; v < V; v++){
+    for(let k = 0; k < n; k++){
+      if(((v >> k) & 1) === 0){ a[m] = v; b[m] = v | (1 << k); axis[m] = k; m++; }
+    }
+  }
+  return { a, b, axis, count: E };
+}
+
+function identity(n){
+  const R = new Float64Array(n * n);
+  for(let i = 0; i < n; i++) R[i * n + i] = 1;
+  return R;
+}
+
+// left-multiply R by a rotation in the (i,j) output plane
+function rotate(R, n, i, j, th){
+  const c = Math.cos(th), s = Math.sin(th);
+  for(let col = 0; col < n; col++){
+    const ri = R[i * n + col], rj = R[j * n + col];
+    R[i * n + col] = c * ri - s * rj;
+    R[j * n + col] = s * ri + c * rj;
+  }
+}
+
+// modified Gram-Schmidt on rows — kills FP drift from accumulated rotations
+function orthonormalize(R, n){
+  for(let i = 0; i < n; i++){
+    for(let j = 0; j < i; j++){
+      let d = 0;
+      for(let c = 0; c < n; c++) d += R[i * n + c] * R[j * n + c];
+      for(let c = 0; c < n; c++) R[i * n + c] -= d * R[j * n + c];
+    }
+    let len = 0;
+    for(let c = 0; c < n; c++) len += R[i * n + c] * R[i * n + c];
+    len = Math.sqrt(len) || 1;
+    for(let c = 0; c < n; c++) R[i * n + c] /= len;
+  }
+}
+
+const PD = 1.6;   // per-extra-dimension camera distance (coords live on the unit sphere)
+const D3 = 7.0;   // 3D camera distance
+
+// perspective size factor from the extra dims: each higher axis contributes an
+// independent factor, so it matches the classic tesseract at n=4 and stays
+// singularity-free at n=13 (|coord| <= 1 < PD always)
+function perspPoint(cur, n, xy, shade, idx){
+  let S = 1;
+  for(let d = n - 1; d >= 3; d--) S *= PD / (PD - cur[d]);
+  if(S < 0.05) S = 0.05; else if(S > 20) S = 20;
+  let z = cur[2] * S;
+  if(z > 5) z = 5; else if(z < -5) z = -5;
+  const f3 = D3 / (D3 - z);
+  const px = cur[0] * S * f3, py = cur[1] * S * f3;
+  xy[idx * 2] = px; xy[idx * 2 + 1] = py;
+  shade[idx] = S * f3;
+  return px * px + py * py;
+}
+
+// project all 2^n vertices; Gray-code walk so each step is O(n), not O(n^2).
+// vertex index bit k = 1 means coordinate k is +s. Returns max projected radius.
+// modes: 'persp' (uses R) | 'petrie' (uses phi) | 'tower' (uses phi as spin)
+//        | 'build' (uses phi as spin + bAxes/bExtr: first bAxes axes, newest scaled by bExtr)
+function projectAll(R, n, mode, phi, xy, shade, bAxes, bExtr){
+  let maxRR = 1e-12;
+  if(mode === 'tower' || mode === 'build'){
+    // stand the cube on its main diagonal: every axis shares the same vertical
+    // component h, so a vertex's height is (2·popcount − n)·h — the "floors".
+    const m = mode === 'tower' ? n : Math.max(1, Math.min(n, bAxes));
+    const V = 1 << m;
+    const hL = 1 / Math.sqrt(n), rho = Math.sqrt(1 - 1 / n);
+    const bx = new Float64Array(m), by = new Float64Array(m), bz = new Float64Array(m);
+    for(let k = 0; k < m; k++){
+      const ang = 2 * Math.PI * k / n + phi;
+      const sc = (mode === 'build' && k === m - 1 && bExtr != null) ? bExtr : 1;
+      bx[k] = rho * Math.cos(ang) * sc;
+      by[k] = hL * sc;
+      bz[k] = rho * Math.sin(ang) * sc;
+    }
+    let X = 0, Y = 0, Z = 0;
+    for(let k = 0; k < m; k++){ X -= bx[k]; Y -= by[k]; Z -= bz[k]; }
+    xy[0] = X; xy[1] = Y; shade[0] = Z;
+    maxRR = Math.max(maxRR, X * X + Y * Y);
+    let code = 0;
+    for(let i = 1; i < V; i++){
+      const k = 31 - Math.clz32(i & -i);
+      code ^= 1 << k;
+      const d = ((code >> k) & 1) ? 2 : -2;
+      X += d * bx[k]; Y += d * by[k]; Z += d * bz[k];
+      xy[code * 2] = X; xy[code * 2 + 1] = Y; shade[code] = Z;
+      const rr = X * X + Y * Y;
+      if(rr > maxRR) maxRR = rr;
+    }
+    return Math.sqrt(maxRR);
+  }
+  const V = 1 << n;
+  if(mode === 'petrie'){
+    const cx = new Float64Array(n), cy = new Float64Array(n);
+    for(let k = 0; k < n; k++){
+      const ang = Math.PI * k / n + phi;
+      cx[k] = Math.cos(ang); cy[k] = Math.sin(ang);
+    }
+    let px = 0, py = 0;
+    for(let k = 0; k < n; k++){ px -= cx[k]; py -= cy[k]; }
+    xy[0] = px; xy[1] = py; shade[0] = 1;
+    maxRR = Math.max(maxRR, px * px + py * py);
+    let code = 0;
+    for(let i = 1; i < V; i++){
+      const k = 31 - Math.clz32(i & -i);
+      code ^= 1 << k;
+      const d = ((code >> k) & 1) ? 2 : -2;
+      px += d * cx[k]; py += d * cy[k];
+      xy[code * 2] = px; xy[code * 2 + 1] = py; shade[code] = 1;
+      const rr = px * px + py * py;
+      if(rr > maxRR) maxRR = rr;
+    }
+    return Math.sqrt(maxRR);
+  }
+  // perspective mode — scale vertices onto the unit sphere so every rotated
+  // coordinate is bounded by 1 regardless of n
+  const s = 1 / Math.sqrt(n);
+  const cur = new Float64Array(n);
+  for(let r = 0; r < n; r++){
+    let acc = 0;
+    for(let c = 0; c < n; c++) acc += R[r * n + c];
+    cur[r] = -s * acc;
+  }
+  maxRR = Math.max(maxRR, perspPoint(cur, n, xy, shade, 0));
+  let code = 0;
+  for(let i = 1; i < V; i++){
+    const k = 31 - Math.clz32(i & -i);
+    code ^= 1 << k;
+    const d = ((code >> k) & 1) ? 2 * s : -2 * s;
+    for(let r = 0; r < n; r++) cur[r] += d * R[r * n + k];
+    const rr = perspPoint(cur, n, xy, shade, code);
+    if(rr > maxRR) maxRR = rr;
+  }
+  return Math.sqrt(maxRR);
+}
+
+// unit-ball volumes via V_n = V_{n-2} * 2π / n
+function ballVolumes(maxN){
+  const V = [1, 2];
+  for(let k = 2; k <= maxN; k++) V[k] = V[k - 2] * 2 * Math.PI / k;
+  return V;
+}
+
+function comb(n, k){
+  let r = 1;
+  for(let i = 0; i < k; i++) r = r * (n - i) / (i + 1);
+  return Math.round(r);
+}
+// === END CORE MATH ===
+
+/* ---------------- constants & state ---------------- */
+const NMIN = 4, NMAX = 13;
+const VOLS = ballVolumes(NMAX);
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+const state = {
+  n: 4, mode: 'persp', playing: !reduceMotion, speed: 0.7,
+  highlight: -1, phi: 0, spin: 0.6,
+  buildT: 3, buildF: null,
+  R: null, edges: null, xy: null, shade: null,
+  smoothFit: null, frame: 0,
+};
+let needsFrame = true, dragging = false, dprEff = 1;
+
+const $ = id => document.getElementById(id);
+const cv = $('cv'), ctx = cv.getContext('2d');
+
+/* ---------------- axis colors ---------------- */
+function axisHSL(k){
+  if(k < 3) return [222, 14, 66];
+  return [(268 + (k - 3) * 36) % 360, 82, 64];
+}
+function axisColor(k, a){
+  const [h, s, l] = axisHSL(k);
+  return `hsla(${h},${s}%,${l}%,${a})`;
+}
+const AXIS_NAME = k => (k < 3 ? ['x', 'y', 'z'][k] : String(k + 1));
+
+/* ---------------- geometry setup ---------------- */
+function resetView(){
+  state.R = identity(state.n);
+  rotate(state.R, state.n, 0, 2, 0.55);
+  rotate(state.R, state.n, 1, 2, -0.38);
+  state.phi = 0;
+  state.spin = 0.6;
+  state.smoothFit = null;
+  needsFrame = true;
+}
+
+function tourPlanes(n){
+  const p = [[0, n - 1, 0.0085], [1, n - 2, 0.0053]];
+  if(n >= 6) p.push([2, n - 3, 0.0034]);
+  p.push([0, 2, 0.0016]);
+  return p.filter(([i, j]) => i < j);
+}
+
+const EDGE_CACHE = new Map();
+function edgesFor(m){
+  if(!EDGE_CACHE.has(m)) EDGE_CACHE.set(m, buildEdges(m));
+  return EDGE_CACHE.get(m);
+}
+
+function easeC(t){
+  return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+}
+
+// build-mode timeline: buildT in [s, s+1) = s-cube extruding along axis s
+function buildState(){
+  const n = state.n, bt = state.buildT;
+  if(bt >= n) return { axes: n, extr: 1, animAxis: -1 };
+  const s = Math.floor(bt);
+  return { axes: Math.min(n, s + 1), extr: easeC(bt - s), animAxis: s };
+}
+
+const MODE_CAPTIONS = {
+  persp: '3次元の影に畳み込んだ姿。内側の像は第4軸以降の「奥」で、回転すると内外が入れ替わります(9次元以降は「対角の塔」「組み立て」が見分けやすい)。',
+  petrie: '全軸を対等に扱う対称投影。n次元の影は正2n角形の対称性を持ちます — 外周の角を数えると 2n。',
+  tower: '対角線を縦に立てた姿。頂点は n+1 枚の層に整列し、層の頂点数(右の数字)はパスカルの三角形の行 — 階数を数えれば次元がわかります。',
+  build: '点から1軸ずつ押し出して組み立て中。軸をひとつ足すたびに頂点は2倍 — 「次元が増える」を早回しで見ています。',
+};
+
+function setN(n, focusThumb){
+  state.n = Math.max(NMIN, Math.min(NMAX, n));
+  const V = 1 << state.n;
+  state.edges = buildEdges(state.n);
+  state.xy = new Float32Array(V * 2);
+  state.shade = new Float32Array(V);
+  if(state.highlight >= state.n) state.highlight = -1;
+  state.buildT = Math.min(3, state.n);
+  state.buildF = null;
+  $('stageRange').max = state.n * 100;
+  resetView();
+  resizeCanvas();
+  updateReadouts(); buildLegend(); buildTiles(); buildChart(); buildNote(); buildTable();
+  buildDistChart(); syncBuild();
+  document.querySelectorAll('.thumb').forEach(t => {
+    const sel = +t.dataset.n === state.n;
+    t.setAttribute('aria-pressed', sel);
+    if(sel && focusThumb) t.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: reduceMotion ? 'auto' : 'smooth' });
+  });
+  needsFrame = true;
+}
+
+/* ---------------- rendering ---------------- */
+function resizeCanvas(){
+  const rect = $('stage').getBoundingClientRect();
+  dprEff = Math.min(window.devicePixelRatio || 1, state.n >= 12 ? 1.5 : 2);
+  cv.width = Math.max(2, Math.round(rect.width * dprEff));
+  cv.height = Math.max(2, Math.round(rect.height * dprEff));
+  state.buildF = null;
+  needsFrame = true;
+}
+
+function baseAlpha(E){
+  const a = 0.85 * Math.pow(48 / E, 0.22);
+  return Math.max(0.15, Math.min(0.8, a));
+}
+
+const buckets = [];      // reusable segment arrays: [axis*3 + shadeBucket]
+function bucketFor(i){ return buckets[i] || (buckets[i] = []); }
+
+function draw(){
+  const { n, mode, R, xy, shade } = state;
+  const w = cv.width / dprEff, h = cv.height / dprEff;
+  ctx.setTransform(dprEff, 0, 0, dprEff, 0, 0);
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.fillStyle = '#070a14';
+  ctx.fillRect(0, 0, w, h);
+
+  // per-mode projection + framing
+  let edges = state.edges, nAxes = n, animAxis = -1, F, settled = true;
+  if(mode === 'build'){
+    if(state.buildF == null){
+      const fullR = projectAll(null, n, 'build', state.spin, xy, shade, n, 1);
+      state.buildF = 0.44 * Math.min(w, h) / fullR;   // frame the FINISHED cube: it grows into view
+    }
+    const bs = buildState();
+    nAxes = bs.axes; animAxis = bs.animAxis;
+    edges = edgesFor(nAxes);
+    projectAll(null, n, 'build', state.spin, xy, shade, bs.axes, bs.extr);
+    F = state.buildF;
+  } else {
+    const phiArg = mode === 'petrie' ? state.phi : state.spin;
+    const maxR = projectAll(R, n, mode, phiArg, xy, shade);
+    const fitTarget = 0.44 * Math.min(w, h) / maxR;
+    if(state.smoothFit == null) state.smoothFit = fitTarget;
+    else state.smoothFit += (fitTarget - state.smoothFit) * 0.12;
+    F = state.smoothFit;
+    settled = Math.abs(fitTarget - F) < fitTarget * 0.004;
+  }
+
+  // depth shading buckets (petrie is flat)
+  const V = 1 << nAxes;
+  let t1 = 0, t2 = 0;
+  const depth = mode !== 'petrie';
+  if(depth){
+    let mn = Infinity, mx = -Infinity;
+    for(let i = 0; i < V; i++){ const s = shade[i]; if(s < mn) mn = s; if(s > mx) mx = s; }
+    t1 = mn + (mx - mn) * 0.45; t2 = mn + (mx - mn) * 0.75;
+  }
+
+  const NB = nAxes * 3;
+  for(let i = 0; i < NB; i++) bucketFor(i).length = 0;
+  const { a, b, axis, count } = edges;
+  for(let e = 0; e < count; e++){
+    const ia = a[e], ib = b[e];
+    let sb = 0;
+    if(depth){
+      const sh = Math.max(shade[ia], shade[ib]);
+      sb = sh > t2 ? 0 : (sh > t1 ? 1 : 2);
+    }
+    const seg = bucketFor(axis[e] * 3 + sb);
+    seg.push(xy[ia * 2], xy[ia * 2 + 1], xy[ib * 2], xy[ib * 2 + 1]);
+  }
+
+  ctx.setTransform(dprEff, 0, 0, dprEff, w / 2 * dprEff, h / 2 * dprEff);
+
+  // tower mode: floor guides + per-floor vertex counts (Pascal's triangle row)
+  if(mode === 'tower'){
+    const hL = 1 / Math.sqrt(n);
+    const x0 = -w / 2 + 50, x1 = w / 2 - 66;
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.lineWidth = 1;
+    ctx.font = '9.5px "SF Mono", Menlo, monospace';
+    ctx.textAlign = 'left';
+    ctx.strokeStyle = 'rgba(130,142,185,0.20)';
+    for(let m = 0; m <= n; m++){
+      const y = -(2 * m - n) * hL * F;
+      ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x1, y); ctx.stroke();
+    }
+    ctx.fillStyle = 'rgba(165,175,210,0.85)';
+    for(let m = 0; m <= n; m++){
+      const y = -(2 * m - n) * hL * F;
+      ctx.fillText(comb(n, m).toLocaleString('en-US'), x1 + 8, y + 3);
+    }
+    ctx.fillStyle = 'rgba(140,150,190,0.7)';
+    ctx.fillText(`${n + 1} 層`, x1 + 8, -n * hL * F - 14);
+  }
+
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.lineCap = 'round';
+  const aBase = baseAlpha(count);
+  const bucketMul = [1, 0.58, 0.3];
+  const hl = state.highlight;
+  for(let k = 0; k < nAxes; k++){
+    for(let sb = 2; sb >= 0; sb--){
+      const seg = buckets[k * 3 + sb];
+      if(!seg || !seg.length) continue;
+      let alpha = aBase * bucketMul[sb], width = mode === 'persp' ? 1.25 : 1.0;
+      if(hl >= 0){
+        if(k === hl){ alpha = Math.min(0.95, alpha * 3.4); width = 2.2; }
+        else { alpha *= 0.1; width = 1.0; }
+      }
+      if(k === animAxis){ alpha = Math.min(0.95, alpha * 2.4); width += 0.7; }
+      ctx.beginPath();
+      for(let i = 0; i < seg.length; i += 4){
+        ctx.moveTo(seg[i] * F, -seg[i + 1] * F);
+        ctx.lineTo(seg[i + 2] * F, -seg[i + 3] * F);
+      }
+      ctx.strokeStyle = axisColor(k, alpha);
+      ctx.lineWidth = width;
+      ctx.stroke();
+    }
+  }
+
+  // vertex dots for low vertex counts
+  if(V <= 256){
+    ctx.fillStyle = 'rgba(206,214,238,0.55)';
+    for(let i = 0; i < V; i++){
+      ctx.fillRect(xy[i * 2] * F - 1.4, -xy[i * 2 + 1] * F - 1.4, 2.8, 2.8);
+    }
+  }
+  return settled;
+}
+
+/* ---------------- animation loop ---------------- */
+let lastT = 0;
+function tick(t){
+  const dt = lastT ? Math.min(3, (t - lastT) / 16.7) : 1;
+  lastT = t;
+  const active = state.playing || dragging || needsFrame;
+  if(active){
+    if(state.playing){
+      if(state.mode === 'persp'){
+        for(const [i, j, w] of tourPlanes(state.n)) rotate(state.R, state.n, i, j, w * state.speed * dt);
+      } else if(state.mode === 'petrie'){
+        state.phi += 0.0011 * state.speed * dt;
+      } else if(state.mode === 'tower'){
+        state.spin += 0.0040 * state.speed * dt;
+      } else if(state.mode === 'build'){
+        state.spin += 0.0016 * state.speed * dt;
+        state.buildT += 0.0075 * state.speed * dt;
+        if(state.buildT > state.n + 1.8) state.buildT = 0;   // hold the finished cube, then rebuild
+        syncBuild();
+      }
+      state.frame++;
+      if(state.frame % 240 === 0) orthonormalize(state.R, state.n);
+    }
+    const settled = draw();
+    if(!state.playing && !dragging && settled) needsFrame = false;
+  }
+  requestAnimationFrame(tick);
+}
+
+/* ---------------- interaction ---------------- */
+let px0 = 0, py0 = 0;
+cv.addEventListener('pointerdown', e => {
+  dragging = true; px0 = e.clientX; py0 = e.clientY;
+  cv.setPointerCapture(e.pointerId);
+  $('hint').classList.add('off');
+});
+cv.addEventListener('pointermove', e => {
+  if(!dragging) return;
+  const dx = e.clientX - px0, dy = e.clientY - py0;
+  px0 = e.clientX; py0 = e.clientY;
+  if(state.mode === 'persp'){
+    rotate(state.R, state.n, 0, 2, dx * 0.005);
+    rotate(state.R, state.n, 1, 2, dy * 0.005);
+  } else if(state.mode === 'petrie'){
+    state.phi += dx * 0.004;
+  } else {
+    state.spin += dx * 0.005;   // tower / build: spin around the vertical diagonal
+  }
+  needsFrame = true;
+});
+const endDrag = () => { dragging = false; };
+cv.addEventListener('pointerup', endDrag);
+cv.addEventListener('pointercancel', endDrag);
+
+$('dimDown').addEventListener('click', () => setN(state.n - 1, true));
+$('dimUp').addEventListener('click', () => setN(state.n + 1, true));
+$('resetBtn').addEventListener('click', resetView);
+
+const MODE_BTN = { persp: 'modePersp', petrie: 'modePetrie', tower: 'modeTower', build: 'modeBuild' };
+function setMode(m){
+  state.mode = m;
+  for(const [mm, id] of Object.entries(MODE_BTN)) $(id).setAttribute('aria-pressed', mm === m);
+  $('modeCaption').textContent = MODE_CAPTIONS[m];
+  $('stageWrap').hidden = m !== 'build';
+  state.smoothFit = null;
+  state.buildF = null;
+  if(m === 'build') state.buildT = Math.min(3, state.n);
+  syncBuild();
+  updateReadouts();
+  needsFrame = true;
+}
+for(const [mm, id] of Object.entries(MODE_BTN)) $(id).addEventListener('click', () => setMode(mm));
+
+$('stageRange').addEventListener('input', e => {
+  if(state.mode !== 'build') return;
+  if(state.playing) setPlaying(false);
+  state.buildT = e.target.value / 100;
+  syncBuild();
+  needsFrame = true;
+});
+
+function syncBuild(){
+  const bn = $('buildBanner');
+  if(state.mode !== 'build'){ bn.hidden = true; return; }
+  bn.hidden = false;
+  const n = state.n;
+  let txt;
+  if(state.buildT >= n){
+    txt = `完成 — ${n}次元 · 頂点 ${(1 << n).toLocaleString('en-US')} · 辺 ${(n * (1 << (n - 1))).toLocaleString('en-US')}`;
+  } else {
+    const bs = buildState();
+    txt = `第${bs.axes}軸を押し出し中 — ${bs.axes - 1}次元 → ${bs.axes}次元 · 頂点 ${(1 << (bs.axes - 1)).toLocaleString('en-US')} → ${(1 << bs.axes).toLocaleString('en-US')}`;
+  }
+  if(bn.textContent !== txt) bn.textContent = txt;
+  const sr = $('stageRange');
+  const v = String(Math.round(Math.min(n, state.buildT) * 100));
+  if(sr.value !== v) sr.value = v;
+}
+
+function setPlaying(p){
+  state.playing = p;
+  const btn = $('playBtn');
+  btn.textContent = p ? '停止' : '再生';
+  btn.setAttribute('aria-pressed', p);
+  needsFrame = true;
+}
+$('playBtn').addEventListener('click', () => setPlaying(!state.playing));
+
+$('speedRange').addEventListener('input', e => { state.speed = e.target.value / 100; });
+
+window.addEventListener('keydown', e => {
+  if(e.target instanceof Element && e.target.closest('input, button, select, textarea, summary, a')) return;
+  if(e.key === 'ArrowRight' || e.key === 'ArrowUp'){ setN(state.n + 1, true); e.preventDefault(); }
+  else if(e.key === 'ArrowLeft' || e.key === 'ArrowDown'){ setN(state.n - 1, true); e.preventDefault(); }
+  else if(e.key === ' '){ setPlaying(!state.playing); e.preventDefault(); }
+});
+
+new ResizeObserver(resizeCanvas).observe($('stage'));
+
+/* ---------------- UI builders ---------------- */
+function updateReadouts(){
+  const { n } = state;
+  $('dialN').textContent = n;
+  $('nRead').textContent = 'n = ' + n;
+  $('hN1').textContent = n;
+  const vs = (1 << n).toLocaleString('en-US'), es = (n * (1 << (n - 1))).toLocaleString('en-US');
+  $('dialSub').textContent = state.mode === 'tower'
+    ? `LAYERS ${n + 1} · VERTICES ${vs}`
+    : `VERTICES ${vs} · EDGES ${es}`;
+  $('noteDim').textContent = 'DIM ' + String(n).padStart(2, '0');
+}
+
+function buildLegend(){
+  const { n } = state;
+  const wrap = $('legend');
+  wrap.innerHTML = '<span class="cap">辺の色 = 軸の向き:</span>';
+  const mk = (k, label, title) => {
+    const b = document.createElement('button');
+    b.className = 'chip';
+    b.setAttribute('aria-pressed', state.highlight === k);
+    b.title = title;
+    const i = document.createElement('i');
+    i.style.background = k === -1 ? 'linear-gradient(90deg,#8892ab,#b287f0)' : axisColor(k, 1);
+    b.appendChild(i);
+    b.appendChild(document.createTextNode(label));
+    b.addEventListener('click', () => {
+      state.highlight = (state.highlight === k || k === -1) ? -1 : k;
+      buildLegend();
+      needsFrame = true;
+    });
+    wrap.appendChild(b);
+  };
+  mk(-1, 'すべて', '全軸を表示');
+  for(let k = 0; k < n; k++){
+    mk(k, AXIS_NAME(k), `第${k + 1}軸の辺だけ強調`);
+  }
+}
+
+function fmtPct(p){
+  if(p >= 1) return p.toFixed(1) + '%';
+  if(p >= 0.01) return p.toFixed(2) + '%';
+  return p.toFixed(4) + '%';
+}
+
+function buildTiles(){
+  const { n } = state;
+  const L = x => x.toLocaleString('ja-JP');
+  const ballShare = VOLS[n] / Math.pow(2, n) * 100;
+  const tiles = [
+    ['頂点', L(1 << n), `2<sup>${n}</sup> — 次元が1増えるごとに2倍`],
+    ['辺', L(n * (1 << (n - 1))), `${n}·2<sup>${n - 1}</sup> 本`],
+    ['正方形の面', L(comb(n, 2) * (1 << (n - 2))), `C(${n},2)·2<sup>${n - 2}</sup> 枚`],
+    ['回転の自由度', L(comb(n, 2)), '独立に回せる平面の数 C(n,2)'],
+    ['対角線の長さ', '√' + n + ' ≈ ' + Math.sqrt(n).toFixed(2), '一辺1の立方体の主対角線'],
+    ['内接球の体積比', fmtPct(ballShare), '残りはすべて「隅」に集まる'],
+  ];
+  $('tiles').innerHTML = tiles.map(([l, v, s]) =>
+    `<div class="tile"><div class="t-label">${l}</div><div class="t-value">${v}</div><div class="t-sub">${s}</div></div>`
+  ).join('');
+}
+
+/* --- V_n bar chart (emphasis form: current n in accent, rest de-emphasized) --- */
+function barPath(x, y, w, base, r){
+  r = Math.min(r, w / 2, Math.max(0.5, base - y));
+  return `M${x},${base} L${x},${(y + r).toFixed(2)} Q${x},${y} ${x + r},${y} L${(x + w - r).toFixed(2)},${y} Q${x + w},${y} ${x + w},${(y + r).toFixed(2)} L${x + w},${base} Z`;
+}
+
+function buildChart(){
+  const { n } = state;
+  const W = 560, H = 190, Lm = 30, Rm = 8, Tm = 18, Bm = 26;
+  const iw = W - Lm - Rm, ih = H - Tm - Bm, base = Tm + ih;
+  const ymax = 6, slot = iw / NMAX;
+  const bw = Math.min(24, slot - 8);
+  let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="半径1のn次元球の体積。5次元で最大となり、以降は減少する。">`;
+  for(const g of [0, 2, 4, 6]){
+    const y = (base - g / ymax * ih).toFixed(1);
+    s += `<line x1="${Lm}" y1="${y}" x2="${W - Rm}" y2="${y}" stroke="var(${g === 0 ? '--line' : '--grid'})" stroke-width="1"/>`;
+    s += `<text x="${Lm - 6}" y="${+y + 3}" text-anchor="end" font-size="9" fill="var(--ink3)">${g}</text>`;
+  }
+  for(let k = 1; k <= NMAX; k++){
+    const v = VOLS[k];
+    const x = Lm + (k - 1) * slot + (slot - bw) / 2;
+    const y = base - v / ymax * ih;
+    const cur = k === n;
+    s += `<path d="${barPath(x, y, bw, base, 4)}" fill="var(${cur ? '--accent' : '--chart-de'})"/>`;
+    if(cur){
+      s += `<text x="${x + bw / 2}" y="${y - 6}" text-anchor="middle" font-size="10.5" font-weight="600" fill="var(--ink)">${v.toFixed(2)}${k === 5 ? ' (最大)' : ''}</text>`;
+    } else if(k === 5){
+      s += `<text x="${x + bw / 2}" y="${y - 6}" text-anchor="middle" font-size="9" fill="var(--ink3)">最大</text>`;
+    }
+    s += `<text x="${x + bw / 2}" y="${base + 13}" text-anchor="middle" font-size="9" fill="var(${cur ? '--accent' : '--ink3'})">${k}</text>`;
+    s += `<rect data-k="${k}" x="${(Lm + (k - 1) * slot).toFixed(1)}" y="${Tm}" width="${slot.toFixed(1)}" height="${ih + Bm}" fill="transparent" style="cursor:crosshair"/>`;
+  }
+  s += `<text x="${W - Rm}" y="${H - 2}" text-anchor="end" font-size="9" fill="var(--ink3)">次元 n →</text></svg>`;
+  $('chart').innerHTML = s;
+
+  const tip = $('chartTip'), card = $('chartCard');
+  $('chart').querySelectorAll('rect[data-k]').forEach(r => {
+    const k = +r.dataset.k;
+    const show = ev => {
+      tip.textContent = `n=${k} · Vn ≈ ${VOLS[k].toFixed(3)}`;
+      const cr = card.getBoundingClientRect(), rr = r.getBoundingClientRect();
+      tip.style.left = (rr.left + rr.width / 2 - cr.left) + 'px';
+      tip.style.top = (rr.top - cr.top + 14) + 'px';
+      tip.style.display = 'block';
+    };
+    r.addEventListener('pointerenter', show);
+    r.addEventListener('pointermove', show);
+    r.addEventListener('pointerleave', () => { tip.style.display = 'none'; });
+  });
+
+  const share = VOLS[n] / Math.pow(2, n) * 100;
+  $('chartNote').innerHTML =
+    `半径1の球の体積は <b>5次元で最大 (≈5.26)</b> になったあと減り続け、13次元では 0.91。` +
+    `さらに一辺1の立方体と内接球を比べると、${n}次元では球は体積の <b>${fmtPct(share)}</b> しか占めません。` +
+    `高次元の立方体は「ほぼすべてが隅」でできています。`;
+}
+
+const BLURBS = {
+  4: '「回転」が根本から変わる次元。3次元の回転は1本の軸を残しますが、4次元では2つの独立な平面で同時に回転できます(二重回転)。また、ひもの結び目は4次元では必ずほどけてしまいます。',
+  5: '半径1の球の体積が、全次元の中でここで最大になります(V₅ ≈ 5.26)。これより上では、球は次元が増えるほど「痩せて」いきます。',
+  6: '実は身近な次元。剛体1つの配置は位置3つ+向き3つ=6個の数で決まるので、手に持ったコップの状態は6次元空間の1点です。',
+  7: '外積(クロス積)が3次元以外で唯一定義できる次元(八元数に由来)。さらに7次元球面には互いに異なる微分構造が28種類ある「エキゾチック球面」が初めて現れます。',
+  8: 'E8格子の次元。球の最密充填が厳密に証明された稀有な次元で(Viazovska, 2016)、1つの球に同時に接せられる球の数(接吻数)も240個ちょうどと確定しています。',
+  9: '「隅の球」パラドックスの臨界点。一辺4の箱の隅に単位球を2⁹個詰め、中心の隙間に球を入れると半径は√9−1=2 — ちょうど箱の壁に接します。',
+  10: '9次元の続きで事件が起きます。中心の球の半径は√10−1 ≈ 2.16となり、球たちの「内側」にあるはずなのに箱の外へはみ出します。超弦理論が要求する時空の次元でもあります(空間9+時間1)。',
+  11: 'M理論の時空次元(空間10+時間1)。5種類あった超弦理論は、11次元ではひとつの理論の異なる姿として統一されると考えられています。',
+  12: '知られている中で最も密な12次元の格子充填はコクセター=トッド格子 K₁₂。球の詰め方の最適解は、次元ごとにまったく違う顔を見せます。',
+  13: '頂点8,192個・辺53,248本。一辺1の立方体に内接する球は体積のわずか0.011%で、13次元の立方体は「ほぼすべてが隅」でできています。それでも影にすれば、この画面に収まります。',
+};
+function buildNote(){ $('blurb').textContent = BLURBS[state.n]; }
+
+function buildTable(){
+  let rows = '';
+  for(let k = 1; k <= NMAX; k++){
+    rows += `<tr${k === state.n ? ' class="cur"' : ''}><td>${k}</td><td>${(1 << k).toLocaleString('ja-JP')}</td><td>${(k * (1 << (k - 1))).toLocaleString('ja-JP')}</td><td>${comb(k, 2)}</td><td>${VOLS[k].toFixed(3)}</td></tr>`;
+  }
+  $('dataTable').innerHTML =
+    `<table class="data"><thead><tr><th>次元 n</th><th>頂点 2ⁿ</th><th>辺 n·2ⁿ⁻¹</th><th>回転面 C(n,2)</th><th>単位球体積 Vₙ</th></tr></thead><tbody>${rows}</tbody></table>`;
+}
+
+/* ---------------- distance-concentration experiment ---------------- */
+function distSample(n, pairs){
+  const ds = new Float64Array(pairs);
+  let mean = 0;
+  for(let i = 0; i < pairs; i++){
+    let s = 0;
+    for(let k = 0; k < n; k++){ const d = Math.random() - Math.random(); s += d * d; }
+    const d = Math.sqrt(s);
+    ds[i] = d; mean += d;
+  }
+  mean /= pairs;
+  let sd = 0;
+  for(let i = 0; i < pairs; i++){ const e = ds[i] - mean; sd += e * e; }
+  sd = Math.sqrt(sd / pairs);
+  const BINS = 44, hist = new Float64Array(BINS);
+  for(let i = 0; i < pairs; i++){
+    const b = Math.min(BINS - 1, Math.max(0, Math.floor(ds[i] / mean / 2 * BINS)));
+    hist[b]++;
+  }
+  for(let r = 0; r < 2; r++){
+    const t = hist.slice();
+    for(let b = 0; b < BINS; b++) hist[b] = (t[Math.max(0, b - 1)] + 2 * t[b] + t[Math.min(BINS - 1, b + 1)]) / 4;
+  }
+  let mx = 0;
+  for(const v of hist) mx = Math.max(mx, v);
+  for(let b = 0; b < BINS; b++) hist[b] /= mx || 1;
+  return { hist, mean, sd, BINS };
+}
+
+let distRef = null, distCur = null;
+function buildDistChart(){
+  const n = state.n, PAIRS = 4000;
+  distRef = distSample(3, PAIRS);
+  distCur = distSample(n, PAIRS);
+  const W = 560, H = 170, L = 30, Rm = 10, T = 14, B = 24;
+  const iw = W - L - Rm, ih = H - T - B, base = T + ih;
+  const BINS = distCur.BINS;
+  const X = b => L + (b + 0.5) / BINS * iw;
+  const Y = v => base - v * ih;
+  const line = hist => {
+    let p = '';
+    for(let b = 0; b < BINS; b++) p += (b ? 'L' : 'M') + X(b).toFixed(1) + ',' + Y(hist[b]).toFixed(1);
+    return p;
+  };
+  let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="無作為な2点間距離の分布。次元が上がるほど平均のまわりに集中する。">`;
+  for(const t of [0.5, 1, 1.5]){
+    const x = L + t / 2 * iw;
+    s += `<line x1="${x}" y1="${T}" x2="${x}" y2="${base}" stroke="var(--grid)" stroke-width="1"/>`;
+  }
+  s += `<line x1="${L}" y1="${base}" x2="${W - Rm}" y2="${base}" stroke="var(--line)" stroke-width="1"/>`;
+  for(const t of [0, 0.5, 1, 1.5, 2]){
+    const x = L + t / 2 * iw;
+    s += `<text x="${x}" y="${base + 13}" text-anchor="middle" font-size="9" fill="var(--ink3)">${t === 1 ? '平均' : '×' + t.toFixed(1)}</text>`;
+  }
+  s += `<path d="${line(distCur.hist)} L${X(BINS - 1).toFixed(1)},${base} L${X(0).toFixed(1)},${base} Z" fill="var(--accent)" opacity="0.1" stroke="none"/>`;
+  s += `<path d="${line(distRef.hist)}" fill="none" stroke="var(--ink3)" stroke-width="2" stroke-linejoin="round"/>`;
+  s += `<path d="${line(distCur.hist)}" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linejoin="round"/>`;
+  s += `<line id="distVline" x1="0" x2="0" y1="${T}" y2="${base}" stroke="var(--ink3)" stroke-width="1" visibility="hidden"/>`;
+  s += `<rect id="distHit" x="${L}" y="${T}" width="${iw}" height="${ih + B}" fill="transparent" style="cursor:crosshair"/>`;
+  s += `</svg>`;
+  $('distChart').innerHTML = s;
+  $('distDimLbl').textContent = n + '次元';
+  const p3 = Math.round(distRef.sd / distRef.mean * 100);
+  const pn = Math.round(distCur.sd / distCur.mean * 100);
+  $('distNote').innerHTML =
+    `箱の中で無作為に選んだ2点の距離は、3次元では平均±<b>${p3}%</b>ほど散らばるのに対し、` +
+    `${n}次元では±<b>${pn}%</b>。次元が上がるほど「どの2点もほぼ同じ距離」に近づきます(距離の集中)。` +
+    `姿かたちが見えなくても、この統計の指紋で次元を見分けられます。`;
+
+  const svg = $('distChart').querySelector('svg');
+  const hit = svg.querySelector('#distHit'), vl = svg.querySelector('#distVline');
+  const tip = $('distTip'), card = $('distCard');
+  const onMove = ev => {
+    const r = svg.getBoundingClientRect();
+    const fx = (ev.clientX - r.left) / r.width * W;
+    let b = Math.round((fx - L) / iw * BINS - 0.5);
+    b = Math.max(0, Math.min(BINS - 1, b));
+    vl.setAttribute('x1', X(b)); vl.setAttribute('x2', X(b));
+    vl.setAttribute('visibility', 'visible');
+    tip.textContent = `平均×${((b + 0.5) / BINS * 2).toFixed(2)} — 3次元:${distRef.hist[b].toFixed(2)} / ${n}次元:${distCur.hist[b].toFixed(2)}`;
+    const cr = card.getBoundingClientRect();
+    const hr = hit.getBoundingClientRect();
+    tip.style.left = (ev.clientX - cr.left) + 'px';
+    tip.style.top = (hr.top - cr.top + 18) + 'px';
+    tip.style.display = 'block';
+  };
+  hit.addEventListener('pointermove', onMove);
+  hit.addEventListener('pointerleave', () => { tip.style.display = 'none'; vl.setAttribute('visibility', 'hidden'); });
+}
+
+/* ---------------- dimension ladder thumbnails ---------------- */
+function drawThumb(canvas, n){
+  const dpr = 2, size = 84;
+  canvas.width = size * dpr; canvas.height = size * dpr;
+  const c = canvas.getContext('2d');
+  c.setTransform(dpr, 0, 0, dpr, size / 2 * dpr, size / 2 * dpr);
+  c.fillStyle = '#070a14';
+  c.fillRect(-size / 2, -size / 2, size, size);
+  const V = 1 << n;
+  const xy = new Float32Array(V * 2), shade = new Float32Array(V);
+  const maxR = projectAll(null, n, 'petrie', -Math.PI / 2 - Math.PI / (2 * n), xy, shade);
+  const F = 0.46 * size / maxR;
+  const { a, b, axis, count } = buildEdges(n);
+  const step = Math.max(1, Math.ceil(count / 9000));
+  const alpha = Math.max(0.1, Math.min(0.55, 0.55 * Math.pow(48 / count, 0.18)));
+  c.globalCompositeOperation = 'lighter';
+  c.lineWidth = 0.75;
+  for(let k = 0; k < n; k++){
+    c.beginPath();
+    let any = false;
+    for(let e = k; e < count; e += step){
+      if(axis[e] !== k) continue;
+      any = true;
+      c.moveTo(xy[a[e] * 2] * F, -xy[a[e] * 2 + 1] * F);
+      c.lineTo(xy[b[e] * 2] * F, -xy[b[e] * 2 + 1] * F);
+    }
+    if(any){ c.strokeStyle = axisColor(k, alpha); c.stroke(); }
+  }
+}
+
+function buildLadder(){
+  const wrap = $('ladder');
+  const queue = [];
+  for(let n = NMIN; n <= NMAX; n++){
+    const btn = document.createElement('button');
+    btn.className = 'thumb';
+    btn.dataset.n = n;
+    btn.setAttribute('aria-pressed', n === state.n);
+    btn.title = `${n}次元に移動`;
+    const c = document.createElement('canvas');
+    const label = document.createElement('span');
+    label.className = 'tl';
+    label.innerHTML = `<b>${n}</b> 次元`;
+    btn.appendChild(c); btn.appendChild(label);
+    btn.addEventListener('click', () => setN(n, false));
+    wrap.appendChild(btn);
+    queue.push([c, n]);
+  }
+  const drawNext = () => {
+    if(!queue.length) return;
+    const [c, n] = queue.shift();
+    drawThumb(c, n);
+    requestAnimationFrame(drawNext);
+  };
+  requestAnimationFrame(drawNext);
+}
+
+/* ---------------- boot ---------------- */
+$('resampleBtn').addEventListener('click', buildDistChart);
+buildLadder();
+setN(4, false);
+setMode('persp');
+setPlaying(state.playing);
+requestAnimationFrame(tick);
+</script>
